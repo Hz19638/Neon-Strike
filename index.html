@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<title>Neon Strike - 2D FPS</title>
+<style>
+@media (orientation:portrait) and (pointer:coarse){
+  #rotate{display:flex!important}
+  #touch{display:none}
+}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:#050811;align-items:center;justify-content:center;text-align:center;padding:30px}
+.rotateBox{border:1px solid #39e6ff;border-radius:20px;padding:28px;max-width:420px;background:#0c1320;box-shadow:0 0 35px rgba(57,230,255,.18)}
+.rotateIcon{font-size:64px;margin-bottom:10px}
+@media (orientation:landscape) and (pointer:coarse){
+  #touch{display:block}
+  #moveStick,#aimStick{display:none}
+  #hud{left:max(18px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));font-size:14px}
+  #help{display:none}
+  #moveStick{left:max(22px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:156px;height:156px}
+  #aimStick{right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:156px;height:156px}
+  #reloadBtn{right:max(155px,calc(env(safe-area-inset-right) + 145px));bottom:max(28px,env(safe-area-inset-bottom));}
+  #swapBtn{right:max(22px,env(safe-area-inset-right));top:max(18px,env(safe-area-inset-top));}
+}
+*{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b12;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+canvas{display:block;width:100%;height:100%;background:#101521;touch-action:none;pointer-events:none}
+#hud{position:fixed;left:16px;top:14px;z-index:5;font-weight:bold;text-shadow:0 2px 4px #000;pointer-events:none}
+#hud div{margin:5px 0}
+#help{position:fixed;right:16px;top:14px;z-index:5;text-align:right;font-size:13px;opacity:.8;pointer-events:none}
+#start,#over{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(3,5,10,.82)}
+.panel{width:min(520px,90vw);padding:30px;border:1px solid #39e6ff;border-radius:18px;background:#0c1320;box-shadow:0 0 35px rgba(57,230,255,.18);text-align:center}
+h1{margin:0 0 10px;font-size:42px;letter-spacing:4px;color:#39e6ff}
+button{border:0;border-radius:12px;padding:13px 28px;background:#39e6ff;color:#041018;font-weight:800;font-size:17px;cursor:pointer}
+.small{opacity:.7;font-size:13px;line-height:1.6}
+#touch{display:none;position:fixed;inset:0;z-index:10;pointer-events:auto}
+.stick{position:absolute;bottom:28px;width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);pointer-events:auto}
+#joy{left:24px}.joydot{position:absolute;left:40px;top:40px;width:46px;height:46px;border-radius:50%;background:rgba(57,230,255,.65)}
+#fire{right:28px;bottom:42px;width:100px;height:100px;border-radius:50%;background:rgba(255,65,96,.45);border:2px solid rgba(255,100,120,.7);color:#fff;font-weight:bold;pointer-events:auto}
+@media (pointer:coarse){#help{display:none}#touch{display:block}}
+
+#reloadBtn,#swapBtn{position:absolute;width:82px;height:82px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(40,55,75,.72);color:#fff;font-size:30px;font-weight:bold;pointer-events:auto}
+#reloadBtn span,#swapBtn span{display:block;font-size:9px;letter-spacing:.5px;margin-top:-2px}
+#swapBtn{background:rgba(45,75,110,.72)}
+
+.aimstick{background:rgba(255,90,110,.10);border-color:rgba(255,120,140,.35)}
+#moveStick .joydot{background:rgba(57,230,255,.72)}
+#aimStick .joydot{background:rgba(255,80,105,.72)}
+.stick:after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid rgba(255,255,255,.08)}
+.stick:before{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px solid rgba(255,255,255,.08)}
+</style>
+<script>document.addEventListener("contextmenu",e=>e.preventDefault());</script></head>
+<body>
+<canvas id="game"></canvas>
+<div id="rotate"><div class="rotateBox"><div class="rotateIcon">📱↔️</div><h2>가로 화면으로 돌려주세요</h2><p>이 게임은 아이패드 가로 화면에 최적화되어 있습니다.</p></div></div>
+<div id="hud"><div id="hp">HP: 100</div><div id="weapon">WEAPON: PISTOL</div><div id="ammo">AMMO: 12 / ∞</div><div id="score">SCORE: 0</div><div id="wave">WAVE: 1</div><div id="diff">THREAT: 0</div></div>
+<div id="help">WASD / 방향키: 이동 · 마우스: 조준 · 클릭: 발사 · R: 재장전</div>
+
+<div id="start"><div class="panel">
+<h1>NEON STRIKE</h1>
+<p>탑다운 2D FPS</p>
+<p class="small">적을 처치하고 웨이브를 버텨라.<br>PC: WASD + 마우스 / 모바일: 왼쪽 이동 스틱 + 오른쪽 조준·발사 스틱</p>
+<button id="startBtn">▶ PLAY NOW</button><p class="small">화면을 가로로 돌린 뒤 PLAY NOW를 누르세요.</p>
+</div></div>
+<div id="over"><div class="panel">
+<h1>GAME OVER</h1><p id="final"></p><button id="retry">RETRY</button>
+</div></div>
+
+<div id="touch">
+  <div id="moveStick" class="stick"><div class="joydot"></div></div>
+  <div id="aimStick" class="stick aimstick"><div class="joydot"></div></div>
+  <button id="reloadBtn">↻<span>RELOAD</span></button>
+  <button id="swapBtn">⇄<span>WEAPON</span></button>
+</div>
+
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W,H,dpr=1,running=false,last=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)} addEventListener('resize',resize);resize();
+
+const keys={}; addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='r')reload()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+let mouse={x:W/2,y:H/2,down:false}; 
+c.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'){ mouse.x=e.clientX; mouse.y=e.clientY; }
+});
+c.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')mouse.down=true});
+addEventListener('pointerup',e=>{if(e.pointerType==='mouse')mouse.down=false});
+
+const player={x:0,y:0,r:16,hp:100,speed:235,angle:0,ammo:12,maxAmmo:12,reserve:Infinity,fireCd:0,reload:0,score:0,weapon:0};
+let enemies=[],bullets=[],particles=[],walls=[],wave=1,spawnLeft=0,spawnTimer=0;
+const world={w:2200,h:1400};
+
+const weapons=[
+ {name:'PISTOL',maxAmmo:12,rate:.18,damage:1,pellets:1,spread:0},
+ {name:'SMG',maxAmmo:28,rate:.075,damage:1,pellets:1,spread:0},
+ {name:'SHOTGUN',maxAmmo:6,rate:.55,damage:1.2,pellets:7,spread:.42}
+];
+
+function applyWeapon(){
+ const w=weapons[player.weapon];
+ player.maxAmmo=w.maxAmmo;
+ player.ammo=Math.min(player.ammo,w.maxAmmo);
+ player.fireCd=0;
+ document.getElementById('weapon').textContent='WEAPON: '+w.name;
+}
+function switchWeapon(){
+ player.weapon=(player.weapon+1)%weapons.length;
+ player.ammo=weapons[player.weapon].maxAmmo;
+ applyWeapon();
+}
+
+function reset(){
+ player.x=world.w/2;player.y=world.h/2;player.hp=100;player.weapon=0;player.ammo=12;player.reserve=Infinity;player.score=0;player.fireCd=0;player.reload=0;applyWeapon();
+ enemies=[];bullets=[];particles=[];wave=1;spawnLeft=8;spawnTimer=0;buildWalls();
+}
+function buildWalls(){
+ walls=[
+  {x:250,y:210,w:430,h:35},{x:850,y:180,w:35,h:330},{x:1200,y:260,w:430,h:35},
+  {x:350,y:650,w:35,h:360},{x:700,y:820,w:500,h:35},{x:1500,y:620,w:35,h:380},
+  {x:1600,y:1050,w:350,h:35},{x:950,y:1080,w:35,h:180}
+ ];
+}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function circleRect(o,r){
+ const x=clamp(o.x,r.x,r.x+r.w),y=clamp(o.y,r.y,r.y+r.h);
+ return (o.x-x)**2+(o.y-y)**2<o.r**2;
+}
+function blocked(o){
+ if(o.x<o.r||o.y<o.r||o.x>world.w-o.r||o.y>world.h-o.r)return true;
+ return walls.some(r=>circleRect(o,r));
+}
+function move(o,dx,dy){
+ o.x+=dx;if(blocked(o))o.x-=dx;
+ o.y+=dy;if(blocked(o))o.y-=dy;
+}
+function spawnEnemy(){
+ let x,y;
+ for(let i=0;i<50;i++){
+   const side=Math.floor(Math.random()*4);
+   if(side===0){x=50;y=Math.random()*world.h}
+   if(side===1){x=world.w-50;y=Math.random()*world.h}
+   if(side===2){x=Math.random()*world.w;y=50}
+   if(side===3){x=Math.random()*world.w;y=world.h-50}
+   if(Math.hypot(x-player.x,y-player.y)>450 && !blocked({x,y,r:18}))break;
+ }
+ const d=difficulty();
+ enemies.push({x,y,r:17,hp:3+Math.floor(wave/3)+Math.floor(d/2),speed:62+wave*4+d*8,hit:0});
+}
+function difficulty(){
+  // Every 500 score increases pressure a little, with a soft cap.
+  return Math.min(8, Math.floor(player.score/500));
+}
+
+function nextWave(){
+ wave++;spawnLeft=7+wave*3+difficulty()*2;spawnTimer=0;
+}
+function shoot(){
+ if(player.reload>0||player.fireCd>0)return;
+ if(player.ammo<=0){reload();return}
+
+ const w=weapons[player.weapon];
+ player.ammo--;
+ player.fireCd=w.rate;
+
+ const base=player.angle;
+ for(let i=0;i<w.pellets;i++){
+   // Shotgun gets a centered random spread; single-shot weapons stay precise.
+   const offset=w.pellets===1 ? 0 : (Math.random()-0.5)*w.spread;
+   const a=base+offset;
+   const sx=player.x+Math.cos(a)*22;
+   const sy=player.y+Math.sin(a)*22;
+
+   bullets.push({
+     x:sx,y:sy,
+     vx:Math.cos(a)*700,
+     vy:Math.sin(a)*700,
+     life:1.1,
+     damage:w.damage
+   });
+
+   // Muzzle particles for every pellet.
+   for(let j=0;j<(w.pellets>1?1:3);j++){
+     particles.push({
+       x:sx,y:sy,
+       vx:-Math.cos(a)*60+(Math.random()-.5)*70,
+       vy:-Math.sin(a)*60+(Math.random()-.5)*70,
+       life:.18,max:.18
+     });
+   }
+ }
+}
+
+function reload(){if(player.reload<=0&&player.ammo<player.maxAmmo&&player.reserve>0)player.reload=1.0}
+function hurt(n){player.hp-=n;if(player.hp<=0){running=false;document.getElementById('final').textContent=`SCORE ${player.score} · WAVE ${wave}`;document.getElementById('over').style.display='flex'}}
+
+function update(dt){
+ if(!running)return;
+ const mx=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0);
+ const my=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0);
+ const len=Math.hypot(mx,my)||1;move(player,mx/len*player.speed*dt,my/len*player.speed*dt);
+ player.angle=Math.atan2(mouse.y-H/2,mouse.x-W/2); // camera-centered aiming
+ player.fireCd=Math.max(0,player.fireCd-dt);
+ if(mouse.down)shoot();
+ if(player.reload>0){player.reload-=dt;if(player.reload<=0){const n=player.maxAmmo-player.ammo;player.ammo+=n;player.reserve=Infinity}}
+ if(spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){spawnEnemy();spawnLeft--;spawnTimer=Math.max(.18,.45-difficulty()*.025)}}
+ else if(enemies.length===0)nextWave();
+
+ for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
+ bullets=bullets.filter(b=>b.life>0&&b.x>0&&b.y>0&&b.x<world.w&&b.y<world.h&&!walls.some(r=>b.x>r.x&&b.x<r.x+r.w&&b.y>r.y&&b.y<r.y+r.h));
+ for(const e of enemies){
+   const dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1;
+   e.hit=Math.max(0,e.hit-dt);
+   if(d>38)move(e,dx/d*e.speed*dt,dy/d*e.speed*dt); else hurt((18+difficulty()*2.2)*dt);
+   for(const b of bullets)if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+5&&b.life>0){b.life=0;e.hp-=b.damage;e.hit=.08;for(let i=0;i<5;i++)particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,life:.3,max:.3});if(e.hp<=0){player.score+=100;for(let i=0;i<10;i++)particles.push({x:e.x,y:e.y,vx:(Math.random()-.5)*180,vy:(Math.random()-.5)*180,life:.5,max:.5})}}
+ }
+ enemies=enemies.filter(e=>e.hp>0);
+ for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}
+ particles=particles.filter(p=>p.life>0);
+ updateHud();
+}
+function updateHud(){
+ document.getElementById('hp').textContent='HP: '+Math.max(0,Math.ceil(player.hp));
+ document.getElementById('ammo').textContent=player.reload>0?'RELOADING...':`AMMO: ${player.ammo} / ∞`;
+ document.getElementById('score').textContent='SCORE: '+player.score;
+ document.getElementById('wave').textContent='WAVE: '+wave;
+ document.getElementById('diff').textContent='THREAT: '+difficulty();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ const camX=clamp(player.x-W/2,0,world.w-W),camY=clamp(player.y-H/2,0,world.h-H);
+ ctx.save();ctx.translate(-camX,-camY);
+ ctx.fillStyle='#111927';ctx.fillRect(0,0,world.w,world.h);
+ ctx.strokeStyle='rgba(70,130,170,.12)';ctx.lineWidth=1;
+ for(let x=0;x<world.w;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke()}
+ for(let y=0;y<world.h;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke()}
+ for(const r of walls){ctx.fillStyle='#26344a';ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle='#3e6685';ctx.strokeRect(r.x,r.y,r.w,r.h)}
+ for(const b of bullets){
+  ctx.fillStyle='#ffe86b';
+  ctx.beginPath();
+  ctx.arc(b.x,b.y,player.weapon===2?3:4,0,Math.PI*2);
+  ctx.fill();
+}
+ for(const e of enemies){
+   ctx.fillStyle=e.hit>0?'#fff':'#ff4664';ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#111';ctx.beginPath();ctx.arc(e.x-5,e.y-3,3,0,Math.PI*2);ctx.arc(e.x+5,e.y-3,3,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#321';ctx.fillRect(e.x-18,e.y-27,36,4);ctx.fillStyle='#5fef78';ctx.fillRect(e.x-18,e.y-27,36*Math.max(0,e.hp/(3+Math.floor(wave/3))),4);
+ }
+ for(const p of particles){ctx.globalAlpha=p.life/p.max;ctx.fillStyle='#ffb35c';ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
+ ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);
+ ctx.fillStyle='#38e7ff';ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#dffaff';ctx.fillRect(8,-5,25,10);ctx.restore();
+ ctx.restore();
+ // crosshair
+ ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(W/2-9,H/2);ctx.lineTo(W/2-3,H/2);ctx.moveTo(W/2+3,H/2);ctx.lineTo(W/2+9,H/2);ctx.moveTo(W/2,H/2-9);ctx.lineTo(W/2,H/2-3);ctx.moveTo(W/2,H/2+3);ctx.lineTo(W/2,H/2+9);ctx.stroke();ctx.globalAlpha=1;
+}
+function loop(t){const dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+
+document.getElementById('startBtn').onclick=()=>{reset();running=true;document.getElementById('start').style.display='none'};
+document.getElementById('retry').onclick=()=>{reset();running=true;document.getElementById('over').style.display='none'};
+
+// Mobile controls: independent left/right screen zones.
+// The right finger directly sets aimX/aimY and shooting uses those values.
+let moveTouchId=null, aimTouchId=null;
+let moveStartX=0, moveStartY=0;
+let aimX=1, aimY=0;
+let moveX=0, moveY=0;
+
+const touchRoot=document.getElementById('touch');
+
+function mobileAimFromEvent(e){
+  const dx=e.clientX-aimStartX;
+  const dy=e.clientY-aimStartY;
+  const dist=Math.hypot(dx,dy);
+  if(dist<8) return false;
+  aimX=dx/dist;
+  aimY=dy/dist;
+  player.angle=Math.atan2(aimY,aimX);
+  return true;
+}
+
+touchRoot.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse') return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  // Keep top controls available.
+  if(e.clientY < 100) return;
+
+  if(e.clientX < W/2 && moveTouchId===null){
+    moveTouchId=e.pointerId;
+    moveStartX=e.clientX;
+    moveStartY=e.clientY;
+    moveX=moveY=0;
+  }else if(e.clientX >= W/2 && aimTouchId===null){
+    aimTouchId=e.pointerId;
+    aimStartX=e.clientX;
+    aimStartY=e.clientY;
+    mouse.down=false;
+    touchRoot.setPointerCapture(e.pointerId);
+  }
+});
+
+touchRoot.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse') return;
+  e.preventDefault();
+  e.stopPropagation();
+
+  if(e.pointerId===moveTouchId){
+    let dx=e.clientX-moveStartX;
+    let dy=e.clientY-moveStartY;
+    const d=Math.hypot(dx,dy), max=75;
+    if(d>max){dx=dx/d*max;dy=dy/d*max}
+    moveX=dx/max;
+    moveY=dy/max;
+  }
+
+  if(e.pointerId===aimTouchId){
+    if(mobileAimFromEvent(e)){
+      // Fire is controlled explicitly here, not by mouse state.
+      mobileFiring=true;
+    }
+  }
+});
+
+let mobileFiring=false;
+
+touchRoot.addEventListener('pointerup',e=>{
+  if(e.pointerId===moveTouchId){
+    moveTouchId=null;moveX=moveY=0;
+  }
+  if(e.pointerId===aimTouchId){
+    aimTouchId=null;mobileFiring=false;
+  }
+});
+touchRoot.addEventListener('pointercancel',e=>{
+  if(e.pointerId===moveTouchId){
+    moveTouchId=null;moveX=moveY=0;
+  }
+  if(e.pointerId===aimTouchId){
+    aimTouchId=null;mobileFiring=false;
+  }
+});
+
+document.getElementById('reloadBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();reload();
+});
+document.getElementById('swapBtn').addEventListener('pointerdown',e=>{
+  e.preventDefault();e.stopPropagation();
+  switchWeapon();
+});
+
+// Replace the normal update with a mobile-safe wrapper.
+// On mobile, do NOT let the original mouse-aim code run.
+const desktopUpdate=update;
+update=function(dt){
+  if(!running) return;
+
+  if(window.matchMedia('(pointer:coarse)').matches){
+    if(moveTouchId!==null){
+      const mag=Math.min(1,Math.hypot(moveX,moveY));
+      if(mag>0.01) move(player,moveX/mag*player.speed*mag*dt,
+                         moveY/mag*player.speed*mag*dt);
+    }
+
+    // Directly apply aim BEFORE game logic.
+    if(aimTouchId!==null && mobileFiring){
+      player.angle=Math.atan2(aimY,aimX);
+    }
+
+    // Temporarily disable mouse firing/aiming so the original update cannot
+    // overwrite mobile controls.
+    const oldDown=mouse.down;
+    mouse.down=false;
+    const oldX=mouse.x,oldY=mouse.y;
+    mouse.x=player.x+Math.cos(player.angle)*10000;
+    mouse.y=player.y+Math.sin(player.angle)*10000;
+
+    desktopUpdate(dt);
+
+    // Restore mobile aim after desktop update's camera-based mouse calculation.
+    if(aimTouchId!==null && mobileFiring){
+      player.angle=Math.atan2(aimY,aimX);
+      if(player.reload<=0 && player.fireCd<=0) shoot();
+    }
+
+    mouse.down=oldDown;
+    mouse.x=oldX;mouse.y=oldY;
+  }else{
+    desktopUpdate(dt);
+  }
+};
+
+if(window.matchMedia('(pointer:coarse)').matches) mouse.down=false;
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+</script>
+</body>
+</html>
